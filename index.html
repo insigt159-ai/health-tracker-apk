@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Трекер здоровья</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, sans-serif; background: #f0f2f5; padding: 12px; color: #222; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+  h1 { font-size: 22px; text-align: center; margin: 4px 0 12px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .btn {
+    font-size: 16px; padding: 16px 6px; border: none; border-radius: 14px;
+    font-weight: bold; color: #fff; cursor: pointer; text-decoration: none;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    transition: all 0.12s ease;
+    box-shadow: 0 4px 0 rgba(0,0,0,0.2), 0 5px 10px rgba(0,0,0,0.15);
+    user-select: none; min-height: 70px;
+  }
+  .btn:hover { filter: brightness(1.12); transform: translateY(-1px); }
+  .btn:active { filter: brightness(0.85); transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,0.2); }
+  .full { grid-column: 1 / -1; min-height: 100px; font-size: 36px; letter-spacing: 3px; margin: 0 auto; width: 70%; }
+  .sos { background: #e53935; }
+  .call { background: #1e88e5; }
+  .meds { background: #43a047; }
+  .bp { background: #8e24aa; }
+  .water { background: #29b6f6; }
+  .mood { background: #fb8c00; }
+  .exams { background: #00897b; }
+  .back {
+    font-size: 15px; padding: 10px 14px; border: none; border-radius: 10px;
+    background: #555; color: #fff; font-weight: bold; cursor: pointer; margin-bottom: 10px;
+  }
+  .card {
+    background: #fff; border-radius: 14px; padding: 12px; margin-bottom: 10px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+  }
+  .card h2 { font-size: 16px; margin: 0 0 8px; }
+  .field { display: flex; gap: 6px; margin-bottom: 6px; }
+  .field input, .field select {
+    flex: 1; font-size: 16px; padding: 8px; border: 1px solid #ccc; border-radius: 8px; width: 100%;
+  }
+  .save {
+    font-size: 15px; padding: 10px; border: none; border-radius: 10px;
+    background: #1e88e5; color: #fff; font-weight: bold; width: 100%; cursor: pointer;
+  }
+  .del-btn {
+    background: #e53935; color: #fff; border: none; border-radius: 8px;
+    width: 28px; height: 28px; font-size: 16px; cursor: pointer; flex-shrink: 0;
+  }
+  .list-item {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 13px; padding: 6px 0; border-bottom: 1px solid #eee;
+  }
+  .list-item:last-child { border-bottom: none; }
+  .list-item .txt { flex: 1; }
+  .list-item input[type=checkbox] { width: 22px; height: 22px; cursor: pointer; }
+  .chart { width: 100%; height: 160px; margin-top: 8px; }
+  .water-bar { height: 22px; background: #e0e0e0; border-radius: 11px; overflow: hidden; margin: 8px 0; }
+  .water-fill { height: 100%; width: 0%; background: #29b6f6; transition: width 0.3s; }
+  .water-info { font-size: 14px; text-align: center; }
+  .water-row { display: flex; gap: 6px; margin-top: 6px; }
+  .water-btn {
+    font-size: 15px; padding: 10px; border: none; border-radius: 10px;
+    background: #29b6f6; color: #fff; font-weight: bold; flex: 1; cursor: pointer;
+  }
+  .water-btn.minus { background: #78909c; }
+  .water-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 8px; }
+  .water-cal .day {
+    aspect-ratio: 1; border-radius: 8px; display: flex; align-items: center;
+    justify-content: center; font-size: 13px; font-weight: bold;
+    background: #eee; color: #aaa;
+  }
+  .water-cal .day.full { background: #29b6f6; color: #fff; }
+  .water-cal .day.part { background: #b3e5fc; color: #0d47a1; }
+  .water-cal .wd { font-size: 11px; text-align: center; color: #888; }
+  .mood-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .mood-btn {
+    font-size: 15px; padding: 12px 4px; border: none; border-radius: 10px;
+    font-weight: bold; color: #fff; cursor: pointer;
+  }
+  .mood-btn.good { background: #43a047; }
+  .mood-btn.mid { background: #fb8c00; }
+  .mood-btn.bad { background: #e53935; }
+  .mood-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 8px; }
+  .mood-cal .day {
+    aspect-ratio: 1; border-radius: 8px; display: flex; align-items: center;
+    justify-content: center; font-size: 13px; font-weight: bold; color: #fff;
+    background: #e0e0e0;
+  }
+  .mood-cal .day.good { background: #43a047; }
+  .mood-cal .day.mid { background: #fb8c00; }
+  .mood-cal .day.bad { background: #e53935; }
+  .mood-cal .day.empty { background: #eee; color: #aaa; }
+  .mood-cal .wd { font-size: 11px; text-align: center; color: #888; }
+  .pct-row { display: flex; justify-content: space-around; font-size: 14px; margin-top: 6px; }
+  .pct-row span { font-weight: bold; }
+  .chart-switch { display: flex; gap: 6px; justify-content: center; margin-top: 8px; }
+  .chart-switch button {
+    font-size: 13px; padding: 6px 14px; border: none; border-radius: 8px;
+    background: #ddd; color: #333; cursor: pointer; font-weight: bold;
+  }
+  .chart-switch button.active { background: #fb8c00; color: #fff; }
+  .hist-toggle {
+    display: flex; align-items: center; gap: 6px; cursor: pointer;
+    font-size: 16px; font-weight: bold; margin: 0 0 8px; user-select: none;
+  }
+  .hist-toggle .arrow { font-size: 14px; transition: transform 0.2s; }
+  .hist-toggle.open .arrow { transform: rotate(90deg); }
+  .hist-body { display: none; }
+  .hist-body.open { display: block; }
+  .btn.wide { grid-column: 1 / -1; }
+</style>
+</head>
+<body>
+
+<div class="screen active" id="screen-main">
+  <h1>Трекер здоровья</h1>
+  <div class="grid">
+    <button class="btn sos full" id="sosBtn">SOS</button>
+    <a class="btn call" href="tel:+79276122660">Позвонить дочери</a>
+    <a class="btn call" href="tel:+79513082131">Позвонить сыну</a>
+    <button class="btn meds" onclick="showScreen('screen-meds')">Лекарства</button>
+    <button class="btn bp" onclick="showScreen('screen-bp')">Давление</button>
+    <button class="btn water" onclick="showScreen('screen-water')">Вода</button>
+    <button class="btn mood" onclick="showScreen('screen-mood')">Самочувствие</button>
+    <button class="btn exams wide" onclick="showScreen('screen-exams')">Обследования</button>
+  </div>
+</div>
+
+<div class="screen" id="screen-meds">
+  <button class="back" onclick="showScreen('screen-main')">← Назад</button>
+  <h1>Лекарства</h1>
+  <div class="card">
+    <h2>Добавить лекарство</h2>
+    <div class="field">
+      <input type="text" id="medName" placeholder="Название">
+      <input type="time" id="medTime">
+    </div>
+    <button class="save" id="addMedBtn">Добавить</button>
+  </div>
+  <div class="card">
+    <h2>Приём сегодня</h2>
+    <div id="medTodayList"></div>
+  </div>
+  <div class="card">
+    <div class="hist-toggle" onclick="toggleHist(this)">
+      <span class="arrow">▶</span> История
+    </div>
+    <div class="hist-body" id="medHistoryList"></div>
+  </div>
+</div>
+
+<div class="screen" id="screen-bp">
+  <button class="back" onclick="showScreen('screen-main')">← Назад</button>
+  <h1>Давление и пульс</h1>
+  <div class="card">
+    <h2>Добавить измерение</h2>
+    <div class="field">
+      <input type="number" id="sys" placeholder="Верхнее">
+      <input type="number" id="dia" placeholder="Нижнее">
+      <input type="number" id="pulse" placeholder="Пульс">
+    </div>
+    <button class="save" id="saveBpBtn">Сохранить</button>
+  </div>
+  <div class="card">
+    <h2>Диаграмма</h2>
+    <svg class="chart" id="bpChart" viewBox="0 0 300 160"></svg>
+    <div id="bpLegend" style="font-size:12px;text-align:center;margin-top:4px;"></div>
+  </div>
+  <div class="card">
+    <div class="hist-toggle" onclick="toggleHist(this)">
+      <span class="arrow">▶</span> История
+    </div>
+    <div class="hist-body" id="bpHistoryList"></div>
+  </div>
+</div>
+
+<div class="screen" id="screen-water">
+  <button class="back" onclick="showScreen('screen-main')">← Назад</button>
+  <h1>Вода</h1>
+  <div class="card">
+    <h2>Сегодня</h2>
+    <div class="water-bar"><div class="water-fill" id="waterFill"></div></div>
+    <div class="water-info" id="waterInfo">0 / 2000 мл</div>
+    <div class="water-row">
+      <button class="water-btn minus" id="waterMinus">− Стакан</button>
+      <button class="water-btn" id="waterPlus">+ Стакан</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Календарь за месяц</h2>
+    <div id="waterMonthTitle" style="text-align:center;font-size:14px;margin-bottom:4px;font-weight:bold;"></div>
+    <div class="water-cal" id="waterCal"></div>
+  </div>
+  <div class="card">
+    <div class="hist-toggle" onclick="toggleHist(this)">
+      <span class="arrow">▶</span> История за сегодня
+    </div>
+    <div class="hist-body" id="waterTodayList"></div>
+  </div>
+  <div class="card">
+    <div class="hist-toggle" onclick="toggleHist(this)">
+      <span class="arrow">▶</span> История всего
+    </div>
+    <div class="hist-body" id="waterAllList"></div>
+  </div>
+</div>
+
+<div class="screen" id="screen-mood">
+  <button class="back" onclick="showScreen('screen-main')">← Назад</button>
+  <h1>Самочувствие</h1>
+  <div class="card">
+    <div class="mood-row">
+      <button class="mood-btn good" id="moodGood">Хорошо</button>
+      <button class="mood-btn mid" id="moodMid">Средне</button>
+      <button class="mood-btn bad" id="moodBad">Плохо</button>
+    </div>
+    <div id="moodMonthTitle" style="text-align:center;font-size:14px;margin-top:10px;font-weight:bold;"></div>
+    <div class="mood-cal" id="moodCal"></div>
+    <div class="pct-row" id="moodPct"></div>
+    <div class="chart-switch">
+      <button id="moodSwitchMonth" class="active">Месяц</button>
+      <button id="moodSwitch7">7 дней</button>
+    </div>
+    <svg class="chart" id="moodChart" style="height:220px;" viewBox="0 0 300 220"></svg>
+  </div>
+  <div class="card">
+    <div class="hist-toggle" onclick="toggleHist(this)">
+      <span class="arrow">▶</span> История
+    </div>
+    <div class="hist-body" id="moodHistoryList"></div>
+  </div>
+</div>
+
+<div class="screen" id="screen-exams">
+  <button class="back" onclick="showScreen('screen-main')">← Назад</button>
+  <h1>Обследования</h1>
+  <div class="card">
+    <h2>Добавить обследование</h2>
+    <div class="field">
+      <input type="text" id="examName" placeholder="Название">
+      <input type="date" id="examDate">
+    </div>
+    <button class="save" id="addExamBtn">Добавить</button>
+  </div>
+  <div class="card">
+    <h2>Предстоит</h2>
+    <div id="examPlannedList"></div>
+  </div>
+  <div class="card">
+    <div class="hist-toggle" onclick="toggleHist(this)">
+      <span class="arrow">▶</span> Проведено
+    </div>
+    <div class="hist-body" id="examDoneList"></div>
+  </div>
+</div>
+
+<script>
+  function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(function(s) { s.classList.remove('active'); });
+    document.getElementById(id).classList.add('active');
+    if (id === 'screen-bp') setTimeout(renderBp, 50);
+    if (id === 'screen-water') setTimeout(renderWater, 50);
+    if (id === 'screen-mood') setTimeout(renderMood, 50);
+    if (id === 'screen-exams') setTimeout(renderExams, 50);
+    if (id === 'screen-meds') setTimeout(renderMeds, 50);
+  }
+  function toggleHist(el) {
+    el.classList.toggle('open');
+    var body = el.nextElementSibling;
+    if (body) body.classList.toggle('open');
+  }
+  function todayKey() { return new Date().toISOString().slice(0, 10); }
+  function fmtDate(t) { return new Date(t).toLocaleDateString('ru-RU') + ' ' + new Date(t).toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'}); }
+
+  document.getElementById('sosBtn').addEventListener('click', function() {
+    window.location.href = 'tel:+79276122660';
+  });
+
+  // ===== ЛЕКАРСТВА =====
+  const medKey = 'medData';
+  function getMeds() {
+    try { const v = JSON.parse(localStorage.getItem(medKey) || '[]'); return Array.isArray(v) ? v : []; }
+    catch (e) { return []; }
+  }
+  function saveMeds(arr) { localStorage.setItem(medKey, JSON.stringify(arr)); renderMeds(); }
+  function addMed() {
+    const name = document.getElementById('medName').value.trim();
+    const time = document.getElementById('medTime').value;
+    if (!name) { alert('Введите название'); return; }
+    const arr = getMeds();
+    arr.push({ id: Date.now(), name: name, time: time, takenDates: [] });
+    saveMeds(arr);
+    document.getElementById('medName').value = '';
+    document.getElementById('medTime').value = '';
+  }
+  function delMed(id) { saveMeds(getMeds().filter(function(m) { return m.id !== id; })); }
+  function toggleMed(id) {
+    const arr = getMeds();
+    const m = arr.find(function(x) { return x.id === id; });
+    if (!m) return;
+    const d = todayKey();
+    const i = m.takenDates.indexOf(d);
+    if (i >= 0) m.takenDates.splice(i, 1); else m.takenDates.push(d);
+    saveMeds(arr);
+  }
+  function delMedDate(id, dateKey) {
+    const arr = getMeds();
+    const m = arr.find(function(x) { return x.id === id; });
+    if (!m) return;
+    m.takenDates = m.takenDates.filter(function(d) { return d !== dateKey; });
+    saveMeds(arr);
+  }
+  function renderMeds() {
+    const arr = getMeds();
+    const d = todayKey();
+    const todayList = document.getElementById('medTodayList');
+    if (arr.length === 0) todayList.textContent = 'Нет лекарств';
+    else todayList.innerHTML = arr.map(function(m) {
+      const taken = m.takenDates.indexOf(d) >= 0;
+      return '<div class="list-item"><input type="checkbox" ' + (taken ? 'checked' : '') + ' onchange="toggleMed(' + m.id + ')"><span class="txt">' + m.name + (m.time ? ' — ' + m.time : '') + '</span><button class="del-btn" onclick="delMed(' + m.id + ')">✕</button></div>';
+    }).join('');
+    const hist = document.getElementById('medHistoryList');
+    const rows = [];
+    arr.forEach(function(m) {
+      m.takenDates.forEach(function(dt) { rows.push({ name: m.name, date: dt, medId: m.id, dateKey: dt }); });
+    });
+    rows.sort(function(a, b) { return b.date.localeCompare(a.date); });
+    if (rows.length === 0) hist.textContent = 'Нет записей';
+    else hist.innerHTML = rows.map(function(r) {
+      return '<div class="list-item"><span class="txt">' + r.name + ' — ' + r.date + '</span><button class="del-btn" onclick="delMedDate(' + r.medId + ',\'' + r.dateKey + '\')">✕</button></div>';
+    }).join('');
+  }
+  document.getElementById('addMedBtn').addEventListener('click', addMed);
+  renderMeds();
+
+  // ===== ДАВЛЕНИЕ =====
+  const bpKey = 'bpData';
+  function getBp() {
+    try { const v = JSON.parse(localStorage.getItem(bpKey) || '[]'); return Array.isArray(v) ? v : []; }
+    catch (e) { return []; }
+  }
+  function saveBpArr(arr) { localStorage.setItem(bpKey, JSON.stringify(arr)); renderBp(); }
+  function saveBp() {
+    const sys = +document.getElementById('sys').value;
+    const dia = +document.getElementById('dia').value;
+    const pulse = +document.getElementById('pulse').value;
+    if (!sys || !dia) { alert('Введите давление'); return; }
+    const arr = getBp();
+    arr.push({ id: Date.now(), sys: sys, dia: dia, pulse: pulse, t: Date.now() });
+    saveBpArr(arr);
+    document.getElementById('sys').value = '';
+    document.getElementById('dia').value = '';
+    document.getElementById('pulse').value = '';
+  }
+  function delBp(id) { saveBpArr(getBp().filter(function(x) { return x.id !== id; })); }
+  function bpCategory(sys) {
+    if (sys < 110) return 'low';
+    if (sys < 130) return 'normal';
+    if (sys <= 140) return 'elevated';
+    return 'high';
+  }
+  function renderBp() {
+    const arr = getBp();
+    const list = document.getElementById('bpHistoryList');
+    if (arr.length === 0) list.textContent = 'Нет записей';
+    else list.innerHTML = arr.slice().reverse().map(function(d) {
+      return '<div class="list-item"><span class="txt">' + d.sys + '/' + d.dia + (d.pulse ? ' пульс ' + d.pulse : '') + ' — ' + fmtDate(d.t) + '</span><button class="del-btn" onclick="delBp(' + d.id + ')">✕</button></div>';
+    }).join('');
+    const counts = { low: 0, normal: 0, elevated: 0, high: 0 };
+    arr.forEach(function(d) { counts[bpCategory(d.sys)]++; });
+    const total = arr.length;
+    const svg = document.getElementById('bpChart');
+    const w = 300, h = 160;
+    svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    if (total === 0) { svg.innerHTML = ''; document.getElementById('bpLegend').textContent = ''; return; }
+    const cx = w / 2, cy = h / 2, r = 60;
+    let angle = 0;
+    function arc(val, color) {
+      if (val === 0) return '';
+      const frac = val / total;
+      const a0 = angle, a1 = angle + frac * 2 * Math.PI;
+      const x0 = cx + r * Math.sin(a0), y0 = cy - r * Math.cos(a0);
+      const x1 = cx + r * Math.sin(a1), y1 = cy - r * Math.cos(a1);
+      const large = frac > 0.5 ? 1 : 0;
+      angle = a1;
+      return '<path d="M' + cx + ',' + cy + ' L' + x0 + ',' + y0 + ' A' + r + ',' + r + ' 0 ' + large + ' 1 ' + x1 + ',' + y1 + ' Z" fill="' + color + '"/>';
+    }
+    svg.innerHTML = arc(counts.low, '#1e88e5') + arc(counts.normal, '#43a047') + arc(counts.elevated, '#fb8c00') + arc(counts.high, '#e53935');
+    document.getElementById('bpLegend').innerHTML =
+      '<span style="color:#1e88e5">■ низкое ' + counts.low + '</span> ' +
+      '<span style="color:#43a047">■ норма ' + counts.normal + '</span> ' +
+      '<span style="color:#fb8c00">■ повыш. ' + counts.elevated + '</span> ' +
+      '<span style="color:#e53935">■ высокое ' + counts.high + '</span>';
+  }
+  document.getElementById('saveBpBtn').addEventListener('click', saveBp);
+  renderBp();
+
+  // ===== ВОДА =====
+  const waterKey = 'waterData';
+  function getWaterAll() {
+    try {
+      const v = JSON.parse(localStorage.getItem(waterKey) || '{}');
+      if (v && typeof v === 'object' && !Array.isArray(v)) {
+        let ok = true;
+        Object.keys(v).forEach(function(k) { if (!Array.isArray(v[k])) ok = false; });
+        return ok ? v : {};
+      }
+      return {};
+    } catch (e) { return {}; }
+  }
+  function saveWaterAll(obj) { localStorage.setItem(waterKey, JSON.stringify(obj)); renderWater(); }
+  function getWaterToday() {
+    const all = getWaterAll();
+    const t = all[todayKey()];
+    return Array.isArray(t) ? t : [];
+  }
+  function changeWater(delta) {
+    const all = getWaterAll();
+    const d = todayKey();
+    if (!Array.isArray(all[d])) all[d] = [];
+    if (delta < 0) { if (all[d].length > 0) all[d].pop(); }
+    else { all[d].push(Date.now()); }
+    saveWaterAll(all);
+  }
+  function delWater(day, idx) {
+    const all = getWaterAll();
+    if (Array.isArray(all[day])) {
+      all[day].splice(idx, 1);
+      if (all[day].length === 0) delete all[day];
+    }
+    saveWaterAll(all);
+  }
+  function renderWater() {
+    const today = getWaterToday();
+    const v = today.length * 250;
+    const norm = 2000;
+    document.getElementById('waterFill').style.width = Math.min(v / norm * 100, 100) + '%';
+    document.getElementById('waterInfo').textContent = v + ' / ' + norm + ' мл';
+    const tl = document.getElementById('waterTodayList');
+    if (today.length === 0) tl.textContent = 'Нет записей';
+    else tl.innerHTML = today.map(function(t, i) {
+      return '<div class="list-item"><span class="txt">' + new Date(t).toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'}) + ' — 250 мл</span><button class="del-btn" onclick="delWater(\'' + todayKey() + '\',' + i + ')">✕</button></div>';
+    }).join('');
+    const all = getWaterAll();
+    const al = document.getElementById('waterAllList');
+    const keys = Object.keys(all).sort().reverse();
+    if (keys.length === 0) al.textContent = 'Нет записей';
+    else al.innerHTML = keys.map(function(day) {
+      const arr = Array.isArray(all[day]) ? all[day] : [];
+      return '<div class="list-item"><span class="txt">' + day + ' — ' + (arr.length * 250) + ' мл</span><button class="del-btn" onclick="delWater(\'' + day + '\',0)">✕</button></div>';
+    }).join('');
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const monthName = now.toLocaleString('ru-RU', { month: 'long' });
+    document.getElementById('waterMonthTitle').textContent = monthName + ' ' + year;
+    const cal = document.getElementById('waterCal');
+    const firstDay = new Date(year, month, 1).getDay();
+    const offset = (firstDay + 6) % 7;
+    let calHtml = '';
+    const wd = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+    wd.forEach(function(w) { calHtml += '<div class="wd">' + w + '</div>'; });
+    for (let i = 0; i < offset; i++) calHtml += '<div class="day none"></div>';
+    for (let d = 1; d <= daysInMonth; d++) {
+      const key = year + '-' + String(month + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+      const arr = Array.isArray(all[key]) ? all[key] : [];
+      const ml = arr.length * 250;
+      let cls = 'none';
+      if (ml >= 2000) cls = 'full';
+      else if (ml > 0) cls = 'part';
+      calHtml += '<div class="day ' + cls + '">' + d + '</div>';
+    }
+    cal.innerHTML = calHtml;
+  }
+  document.getElementById('waterPlus').addEventListener('click', function() { changeWater(250); });
+  document.getElementById('waterMinus').addEventListener('click', function() { changeWater(-250); });
+  renderWater();
+  // ===== САМОЧУВСТВИЕ =====
+  const moodKey = 'moodData';
+  let moodChartMode = 'month';
+  function getMoodAll() {
+    try { const v = JSON.parse(localStorage.getItem(moodKey) || '{}'); return (v && typeof v === 'object' && !Array.isArray(v)) ? v : {}; }
+    catch (e) { return {}; }
+  }
+  function saveMoodAll(obj) { localStorage.setItem(moodKey, JSON.stringify(obj)); renderMood(); }
+  function setMood(m) { const all = getMoodAll(); all[todayKey()] = m; saveMoodAll(all); }
+  function delMood(day) { const all = getMoodAll(); delete all[day]; saveMoodAll(all); }
+  function monthPrefix() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+  function last7Keys() {
+    const arr = [];
+    for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); arr.push(d.toISOString().slice(0, 10)); }
+    return arr;
+  }
+  function renderMood() {
+    const all = getMoodAll();
+    const prefix = monthPrefix();
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const monthName = now.toLocaleString('ru-RU', { month: 'long' });
+    document.getElementById('moodMonthTitle').textContent = monthName + ' ' + year;
+
+    const cal = document.getElementById('moodCal');
+    const firstDay = new Date(year, month, 1).getDay();
+    const offset = (firstDay + 6) % 7;
+    let calHtml = '';
+    const wd = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+    wd.forEach(function(w) { calHtml += '<div class="wd">' + w + '</div>'; });
+    for (let i = 0; i < offset; i++) calHtml += '<div class="day empty"></div>';
+    for (let d = 1; d <= daysInMonth; d++) {
+      const key = year + '-' + String(month + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+      const m = all[key];
+      const cls = m === 'good' ? 'good' : m === 'mid' ? 'mid' : m === 'bad' ? 'bad' : 'empty';
+      calHtml += '<div class="day ' + cls + '">' + d + '</div>';
+    }
+    cal.innerHTML = calHtml;
+
+    let counts = { good: 0, mid: 0, bad: 0 };
+    if (moodChartMode === 'month') {
+      Object.keys(all).forEach(function(k) {
+        if (k.indexOf(prefix) === 0) { const m = all[k]; if (counts[m] !== undefined) counts[m]++; }
+      });
+    } else {
+      last7Keys().forEach(function(k) { const m = all[k]; if (counts[m] !== undefined) counts[m]++; });
+    }
+    const total = counts.good + counts.mid + counts.bad;
+    const pct = document.getElementById('moodPct');
+    if (total === 0) pct.innerHTML = '<span style="color:#888">Нет данных</span>';
+    else {
+      const g = Math.round(counts.good / total * 100);
+      const md = Math.round(counts.mid / total * 100);
+      const b = 100 - g - md;
+      pct.innerHTML =
+        '<span style="color:#43a047">Хорошо ' + g + '%</span>' +
+        '<span style="color:#fb8c00">Средне ' + md + '%</span>' +
+        '<span style="color:#e53935">Плохо ' + b + '%</span>';
+    }
+
+    const svg = document.getElementById('moodChart');
+    const w = 300, h = 220;
+    svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    if (total === 0) svg.innerHTML = '';
+    else {
+      const cx = w / 2, cy = h / 2, r = 90;
+      let angle = 0;
+      function arc(val, color) {
+        if (val === 0) return '';
+        const frac = val / total;
+        const a0 = angle, a1 = angle + frac * 2 * Math.PI;
+        const x0 = cx + r * Math.sin(a0), y0 = cy - r * Math.cos(a0);
+        const x1 = cx + r * Math.sin(a1), y1 = cy - r * Math.cos(a1);
+        const large = frac > 0.5 ? 1 : 0;
+        angle = a1;
+        return '<path d="M' + cx + ',' + cy + ' L' + x0 + ',' + y0 + ' A' + r + ',' + r + ' 0 ' + large + ' 1 ' + x1 + ',' + y1 + ' Z" fill="' + color + '"/>';
+      }
+      svg.innerHTML = arc(counts.good, '#43a047') + arc(counts.mid, '#fb8c00') + arc(counts.bad, '#e53935');
+    }
+
+    const list = document.getElementById('moodHistoryList');
+    const keys = Object.keys(all).sort().reverse();
+    if (keys.length === 0) list.textContent = 'Нет записей';
+    else list.innerHTML = keys.map(function(day) {
+      const val = all[day];
+      const label = val === 'good' ? 'Хорошо' : val === 'mid' ? 'Средне' : val === 'bad' ? 'Плохо' : '—';
+      return '<div class="list-item"><span class="txt">' + day + ' — ' + label + '</span><button class="del-btn" onclick="delMood(\'' + day + '\')">✕</button></div>';
+    }).join('');
+  }
+  document.getElementById('moodGood').addEventListener('click', function() { setMood('good'); });
+  document.getElementById('moodMid').addEventListener('click', function() { setMood('mid'); });
+  document.getElementById('moodBad').addEventListener('click', function() { setMood('bad'); });
+  document.getElementById('moodSwitchMonth').addEventListener('click', function() {
+    moodChartMode = 'month';
+    document.getElementById('moodSwitchMonth').classList.add('active');
+    document.getElementById('moodSwitch7').classList.remove('active');
+    renderMood();
+  });
+  document.getElementById('moodSwitch7').addEventListener('click', function() {
+    moodChartMode = '7';
+    document.getElementById('moodSwitch7').classList.add('active');
+    document.getElementById('moodSwitchMonth').classList.remove('active');
+    renderMood();
+  });
+  renderMood();
+
+  // ===== ОБСЛЕДОВАНИЯ =====
+  const examKey = 'examData';
+  function getExams() {
+    try { const v = JSON.parse(localStorage.getItem(examKey) || '[]'); return Array.isArray(v) ? v : []; }
+    catch (e) { return []; }
+  }
+  function saveExams(arr) { localStorage.setItem(examKey, JSON.stringify(arr)); renderExams(); }
+  function addExam() {
+    const name = document.getElementById('examName').value.trim();
+    const date = document.getElementById('examDate').value;
+    if (!name) { alert('Введите название'); return; }
+    const arr = getExams();
+    arr.push({ id: Date.now(), name: name, date: date, done: false });
+    saveExams(arr);
+    document.getElementById('examName').value = '';
+    document.getElementById('examDate').value = '';
+  }
+  function delExam(id) { saveExams(getExams().filter(function(e) { return e.id !== id; })); }
+  function toggleExam(id) {
+    const arr = getExams();
+    const e = arr.find(function(x) { return x.id === id; });
+    if (!e) return;
+    e.done = !e.done;
+    saveExams(arr);
+  }
+  function renderExams() {
+    const arr = getExams();
+    const planned = arr.filter(function(e) { return !e.done; }).sort(function(a, b) { return (a.date || '').localeCompare(b.date || ''); });
+    const done = arr.filter(function(e) { return e.done; }).sort(function(a, b) { return (b.date || '').localeCompare(a.date || ''); });
+    const pl = document.getElementById('examPlannedList');
+    if (planned.length === 0) pl.textContent = 'Нет запланированных';
+    else pl.innerHTML = planned.map(function(e) {
+      return '<div class="list-item"><input type="checkbox" onchange="toggleExam(' + e.id + ')"><span class="txt">' + e.name + (e.date ? ' — ' + e.date : '') + '</span><button class="del-btn" onclick="delExam(' + e.id + ')">✕</button></div>';
+    }).join('');
+    const dn = document.getElementById('examDoneList');
+    if (done.length === 0) dn.textContent = 'Нет проведённых';
+    else dn.innerHTML = done.map(function(e) {
+      return '<div class="list-item"><input type="checkbox" checked onchange="toggleExam(' + e.id + ')"><span class="txt">' + e.name + (e.date ? ' — ' + e.date : '') + '</span><button class="del-btn" onclick="delExam(' + e.id + ')">✕</button></div>';
+    }).join('');
+  }
+  document.getElementById('addExamBtn').addEventListener('click', addExam);
+  renderExams();
+</script>
+
+</body>
+</html>
