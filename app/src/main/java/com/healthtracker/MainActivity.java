@@ -57,8 +57,22 @@ public class MainActivity extends AppCompatActivity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                if (url.startsWith("tel:") || url.startsWith("sms:")) {
-                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                if (url.startsWith("tel:")) {
+                    String phone = url.replace("tel:", "");
+                    Intent i = new Intent(Intent.ACTION_CALL);
+                    i.setData(Uri.parse("tel:" + phone));
+                    if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
+                        startActivity(i);
+                    }
+                    return true;
+                }
+                if (url.startsWith("sms:")) {
+                    String phone = url.replace("sms:", "").split("\\?")[0];
+                    String body = "";
+                    if (url.contains("body=")) body = Uri.decode(url.split("body=")[1]);
+                    if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) {
+                        SmsManager.getDefault().sendTextMessage(phone, null, body, null, null);
+                    }
                     return true;
                 }
                 return false;
